@@ -4,15 +4,39 @@ import { installmentSchedule, splitInstallments } from './installments'
 import type { CutSchedule } from './billing'
 
 describe('splitInstallments', () => {
+  // Regla BBVA: mensualidad = total/meses redondeada hacia arriba a pesos; la última cuota es el resto.
   it.each([
-    [100000, 3, [33334, 33333, 33333]],
-    [100, 3, [34, 33, 33]],
-    [120000, 12, Array(12).fill(10000)],
-    [5, 6, [1, 1, 1, 1, 1, 0]],
-    [99999, 1, [99999]],
+    // [total en centavos, meses, cuotas esperadas]
+    [100000, 3, [33400, 33400, 33200]], // $1,000 a 3 meses: 333.33 -> $334
+    [120000, 12, Array(12).fill(10000)], // exacto, sin redondeo
+    [5529_00, 12, [...Array(11).fill(461_00), 458_00]], // Merpago de estado de cuenta
+    [99999, 1, [99999]], // un solo pago = todo el saldo
   ])('%i centavos a %i meses', (total, months, expected) => {
     expect(splitInstallments(total, months)).toEqual(expected)
   })
+
+  // Planes reales del estado de cuenta BBVA (dic 2026): el saldo pendiente tras k cuotas
+  // debe coincidir con el que muestra el banco.
+  it.each([
+    // [total, meses, cuota del banco, cuotas ya cobradas k, saldo pendiente del banco]
+    [5529_00, 12, 461_00, 7, 2302_00],
+    [4313_00, 9, 480_00, 6, 1433_00],
+    [1858_99, 9, 207_00, 5, 823_99],
+    [370_71, 12, 31_00, 3, 277_71],
+    [9220_40, 6, 1537_00, 3, 4609_40],
+    [623_00, 3, 208_00, 2, 207_00],
+    [1299_00, 9, 145_00, 1, 1154_00],
+    [538_20, 9, 60_00, 1, 478_20],
+  ])(
+    'plan de %i a %i meses: cuota %i y saldo tras %i cuotas como BBVA',
+    (total, months, cuota, paid, pendiente) => {
+      const parts = splitInstallments(total, months)
+      expect(parts[0]).toBe(cuota)
+      expect(total - parts.slice(0, paid).reduce((a, b) => a + b, 0)).toBe(
+        pendiente,
+      )
+    },
+  )
 
   it.each([0, -3, 2.5])('rechaza %s meses', (months) => {
     expect(() => splitInstallments(1000, months)).toThrow()
@@ -23,7 +47,7 @@ describe('splitInstallments', () => {
     expect(() => splitInstallments(10.5, 3)).toThrow()
   })
 
-  it('propiedad: suma exacta, diferencia máxima de 1 centavo entre cuotas', () => {
+  it('propiedad: suma exacta, no negativas, cuotas iguales en pesos enteros (salvo la última)', () => {
     fc.assert(
       fc.property(
         fc.integer({ min: 0, max: 100_000_000 }),
@@ -32,7 +56,24 @@ describe('splitInstallments', () => {
           const parts = splitInstallments(total, months)
           expect(parts).toHaveLength(months)
           expect(parts.reduce((a, b) => a + b, 0)).toBe(total)
-          expect(Math.max(...parts) - Math.min(...parts)).toBeLessThanOrEqual(1)
+          expect(parts.every((p) => p >= 0)).toBe(true)
+        },
+      ),
+    )
+  })
+
+  it('propiedad: con montos grandes, todas las cuotas menos la última son iguales y en pesos enteros', () => {
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 0, max: 100_000_000 }),
+        fc.integer({ min: 1, max: 48 }),
+        (total, months) => {
+          fc.pre(months > 1 && total >= 100 * months * (months - 1))
+          const parts = splitInstallments(total, months)
+          const monthly = parts[0]
+          expect(monthly % 100).toBe(0)
+          expect(parts.slice(0, -1).every((p) => p === monthly)).toBe(true)
+          expect(parts[parts.length - 1]).toBeLessThanOrEqual(monthly)
         },
       ),
     )

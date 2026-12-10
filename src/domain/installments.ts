@@ -1,8 +1,9 @@
 /**
  * Compras a meses sin intereses (MSI).
  *
- * - La mensualidad es floor(total / meses); el residuo se reparte de 1 en 1 centavo
- *   en las primeras cuotas, así la suma siempre es exactamente el total.
+ * - Como BBVA: cada mensualidad es total / meses redondeada HACIA ARRIBA a pesos enteros;
+ *   la última cuota es el saldo que queda, así la suma siempre es exactamente el total.
+ *   (Verificado contra un estado de cuenta real: el saldo pendiente coincide centavo a centavo.)
  * - La primera cuota cae en el estado de cuenta de la compra; cada cuota siguiente,
  *   en el estado siguiente.
  */
@@ -32,11 +33,19 @@ export function splitInstallments(
     throw new Error(`Número de meses inválido: ${months}`)
   }
 
-  const base = Math.floor(totalCents / months)
-  const remainder = totalCents % months
-  return Array.from({ length: months }, (_, i) =>
-    i < remainder ? base + 1 : base,
-  )
+  // Redondeo hacia arriba a pesos enteros (100 centavos), igual que BBVA.
+  const monthlyCents = Math.ceil(totalCents / months / 100) * 100
+  const parts: number[] = []
+  let remaining = totalCents
+  for (let i = 0; i < months - 1; i++) {
+    // Con montos muy chicos la mensualidad redondeada podría pasarse del saldo;
+    // en ese caso la cuota toma lo que quede.
+    const part = Math.min(monthlyCents, remaining)
+    parts.push(part)
+    remaining -= part
+  }
+  parts.push(remaining)
+  return parts
 }
 
 export function installmentSchedule(

@@ -55,15 +55,15 @@ describe('activeInstallmentPlans', () => {
     expect(llantas).toMatchObject({
       months: 6,
       billedCount: 1,
-      nextAmountCents: 153674,
-      remainingCents: 922040 - 153674,
+      nextAmountCents: 153700,
+      remainingCents: 922040 - 153700,
       lastCutDate: '2027-03-05',
     })
     const lavadora = plans.find((p) => p.transaction.id === 'lavadora')
     expect(lavadora).toMatchObject({
       billedCount: 16,
-      nextAmountCents: 49773,
-      remainingCents: 49773 + 49773,
+      nextAmountCents: 49800,
+      remainingCents: 895920 - 16 * 49800,
       lastCutDate: '2026-12-05',
     })
   })
@@ -91,11 +91,11 @@ describe('installmentProjection', () => {
       ['2027-03-05', '2027-03-25'],
     ])
     expect(projection.map((p) => p.amountCents)).toEqual([
-      153674 + 49773 + 30000, // llantas 2, lavadora 17, nueva 1
-      153673 + 49773 + 30000,
-      153673 + 30000,
-      153673,
-      153673,
+      153700 + 49800 + 30000, // llantas 2, lavadora 17, nueva 1
+      153700 + 49320 + 30000, // llantas 3, lavadora 18 (última, resto), nueva 2
+      153700 + 30000, // llantas 4, nueva 3
+      153700, // llantas 5
+      153540, // llantas 6 (última, resto)
     ])
   })
 

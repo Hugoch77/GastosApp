@@ -53,8 +53,8 @@ describe('chargeAmountForStatement', () => {
 
   it('MSI: aporta solo la mensualidad de ese estado', () => {
     const msi = tx('charge', '2026-10-01', 100000, 3)
-    expect(chargeAmountForStatement(msi, '2026-10-15', config)).toBe(33334)
-    expect(chargeAmountForStatement(msi, '2026-11-15', config)).toBe(33333)
+    expect(chargeAmountForStatement(msi, '2026-10-15', config)).toBe(33400)
+    expect(chargeAmountForStatement(msi, '2026-11-15', config)).toBe(33400)
     expect(chargeAmountForStatement(msi, '2027-01-15', config)).toBe(0)
   })
 
